@@ -10,7 +10,7 @@ Cada ferramenta tem um handoff com:
 
 ```sh
 xcode-select --install          # se pedir; depois rode de novo
-git clone https://github.com/<usuario>/macos-setup.git ~/Developer/projects/macos-setup
+git clone https://github.com/antoniofulg/macos-setup.git ~/Developer/projects/macos-setup
 cd ~/Developer/projects/macos-setup
 ./bootstrap.sh                  # rode no Terminal.app: pede senha de administrador
 ```
