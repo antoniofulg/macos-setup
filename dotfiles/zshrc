@@ -1,0 +1,31 @@
+# ~/.zshrc — copiado por bootstrap.sh (docs/shell.md)
+# Alguns instaladores (Kiri, Bun, Antigravity) acrescentam linhas no fim deste arquivo.
+# Depois de instalar algo novo, compare ~/.zshrc com esta cópia e traga o que for útil.
+
+# Binários locais: claude, codex, agy, orca, ego-browser, memlog…
+export PATH="$HOME/.local/bin:$PATH"
+
+# Kiri: comandos docker e kiri (docs/kiri.md)
+case ":$PATH:" in *":$HOME/.kiri/bin:"*) ;; *) export PATH="$PATH:$HOME/.kiri/bin" ;; esac
+
+# Bun (docs/mise.md)
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
+# Oh My Zsh sem tema: o prompt é do Starship (docs/shell.md)
+export ZSH="$HOME/.oh-my-zsh"
+ZSH_THEME=""
+zstyle ':omz:update' mode reminder
+plugins=(git)
+source "$ZSH/oh-my-zsh.sh"
+
+# Completions do Bun precisam do compinit do Oh My Zsh
+[ -s "$BUN_INSTALL/_bun" ] && source "$BUN_INSTALL/_bun"
+
+# Versões de Node, Bun, Python, Rust (docs/mise.md)
+eval "$(/opt/homebrew/bin/mise activate zsh)"
+
+source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+eval "$(/opt/homebrew/bin/starship init zsh)"
+# syntax-highlighting precisa ser o último
+source /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh

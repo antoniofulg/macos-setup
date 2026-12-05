@@ -1,0 +1,111 @@
+#!/bin/zsh
+# memlog — lightweight macOS memory logger (read-only, ~1 sample every 10s).
+# Logs:   ~/Library/Logs/memlog/YYYY-MM-DD.log  (kept 30 days)
+# Usage:  memlog start | stop | status | tail | autostart on|off | help
+
+LOG_DIR="$HOME/Library/Logs/memlog"
+PID_FILE="$LOG_DIR/memlog.pid"
+INTERVAL="${MEMLOG_INTERVAL:-10}"
+PLIST="$HOME/Library/LaunchAgents/com.user.memlog.plist"
+SELF="${0:A}"
+
+mkdir -p "$LOG_DIR"
+
+today_log() { echo "$LOG_DIR/$(date +%F).log"; }
+
+sample() {
+  local ps_bytes vm pressure_lvl pressure free swap
+  vm=$(vm_stat)
+  ps_bytes=$(sysctl -n hw.pagesize)
+  pressure_lvl=$(sysctl -n kern.memorystatus_vm_pressure_level)
+  case $pressure_lvl in 1) pressure=normal;; 2) pressure=WARN;; 4) pressure=CRITICAL;; *) pressure="lvl$pressure_lvl";; esac
+  free=$(memory_pressure -Q | awk -F': ' '/free percentage/{print $2}')
+  swap=$(sysctl -n vm.swapusage | awk '{print $6}')
+
+  local mem
+  mem=$(echo "$vm" | awk -v p="$ps_bytes" '
+    /Anonymous pages/       {a=$3}
+    /Pages purgeable/       {pu=$3}
+    /Pages wired down/      {w=$4}
+    /occupied by compressor/{c=$5}
+    /File-backed pages/     {f=$3}
+    END { g=p/1073741824; printf "app=%.1fG wired=%.1fG compressed=%.1fG cache=%.1fG", (a-pu)*g, w*g, c*g, f*g }')
+
+  local apps procs
+  apps=$(ps -axo rss=,comm= | awk '{rss=$1; $1=""; app=$0; sub(/^ +/,"",app);
+      if (match(app,/\/[^\/]+\.app\//)) app=substr(app,RSTART+1,RLENGTH-2); else {n=split(app,a,"/"); app=a[n]}
+      s[app]+=rss}
+    END{for(k in s) printf "%.2f\t%s\n", s[k]/1048576, k}' | sort -rn | head -8 \
+    | awk -F'\t' '{printf "%s%.1fG %s", (NR>1?"; ":""), $1, $2}')
+  procs=$(ps -axo pid=,rss=,comm= -m | head -5 | awk '{pid=$1; rss=$2; $1=$2=""; n=split($0,a,"/"); name=a[n]; sub(/^ +/,"",name);
+      printf "%s%.1fG %s[%s]", (NR>1?"; ":""), rss/1048576, name, pid}')
+
+  {
+    echo "=== $(date '+%F %T') | pressure=$pressure free=$free swap=$swap | $mem"
+    echo "  apps:  $apps"
+    echo "  procs: $procs"
+  } >> "$(today_log)"
+}
+
+run_loop() {
+  find "$LOG_DIR" -name '*.log' -mtime +30 -delete 2>/dev/null
+  echo "### memlog started $(date '+%F %T') (interval ${INTERVAL}s, pid $$)" >> "$(today_log)"
+  trap 'echo "### memlog stopped $(date "+%F %T")" >> "$(today_log)"; exit 0' TERM INT
+  while true; do sample; sleep "$INTERVAL"; done
+}
+
+is_running() { [[ -f $PID_FILE ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; }
+
+case "${1:-help}" in
+  start)
+    if is_running; then echo "memlog already running (pid $(cat "$PID_FILE"))"; exit 0; fi
+    nohup "$SELF" _run >/dev/null 2>&1 &
+    echo $! > "$PID_FILE"
+    echo "memlog started (pid $!) → $(today_log)";;
+  _run)
+    echo $$ > "$PID_FILE"; run_loop;;
+  stop)
+    if is_running; then kill "$(cat "$PID_FILE")"; rm -f "$PID_FILE"; echo "memlog stopped"
+    else echo "memlog is not running"; fi;;
+  status)
+    if is_running; then echo "running (pid $(cat "$PID_FILE"))"; else echo "not running"; fi
+    [[ -f $PLIST ]] && echo "autostart at login: on" || echo "autostart at login: off"
+    echo "logs: $LOG_DIR"; ls -lh "$LOG_DIR"/*.log 2>/dev/null | awk '{print "  "$5"  "$NF}';;
+  tail)
+    tail -n 30 -f "$(today_log)";;
+  autostart)
+    case "$2" in
+      on)
+        cat > "$PLIST" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.user.memlog</string>
+  <key>ProgramArguments</key><array><string>$SELF</string><string>_run</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><false/>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>10</integer>
+</dict></plist>
+EOF
+        "$SELF" stop >/dev/null
+        launchctl bootstrap "gui/$(id -u)" "$PLIST" && echo "autostart on: memlog now runs at every login";;
+      off)
+        launchctl bootout "gui/$(id -u)/com.user.memlog" 2>/dev/null
+        rm -f "$PLIST" "$PID_FILE"; echo "autostart off";;
+      *) echo "usage: memlog autostart on|off";;
+    esac;;
+  *)
+    cat <<EOF
+memlog — read-only memory logger (sample every ${INTERVAL}s; set MEMLOG_INTERVAL to change)
+  memlog start            start logging in the background
+  memlog stop             stop logging
+  memlog status           show state and log files
+  memlog tail             watch today's log live
+  memlog autostart on     run automatically at every login
+  memlog autostart off    disable autostart
+Logs: $LOG_DIR/YYYY-MM-DD.log (kept 30 days)
+Analyze: ask Claude "analyze my memlog logs"
+EOF
+esac

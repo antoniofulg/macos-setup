@@ -1,0 +1,84 @@
+# macOS Setup
+
+Este repositório descreve o meu Mac de desenvolvimento, para recriar o mesmo ambiente quando eu trocar ou resetar a máquina. Um agente (Claude Code, Codex…) conduz a instalação seguindo os handoffs em [`docs/`](docs/).
+
+Cada ferramenta tem um handoff com:
+- **como foi instalada e configurada** no Mac de referência;
+- **por que a escolhemos e quais alternativas existem**, para revisar as escolhas daqui a um ou dois anos, quando o cenário mudar.
+
+## Começo rápido (Mac zerado)
+
+```sh
+xcode-select --install          # se pedir; depois rode de novo
+git clone https://github.com/<usuario>/macos-setup.git ~/Developer/projects/macos-setup
+cd ~/Developer/projects/macos-setup
+./bootstrap.sh                  # rode no Terminal.app: pede senha de administrador
+```
+
+Depois, abra um agente nesta pasta e peça: **"siga o AGENTS.md e me ajude a terminar o setup"**. O que só tu pode fazer (senhas, permissões, logins) está em [`docs/manual-steps.md`](docs/manual-steps.md).
+
+## O que tem aqui
+
+| Arquivo | Para quê |
+|---|---|
+| [`AGENTS.md`](AGENTS.md) | Instruções para o agente (o `CLAUDE.md` aponta para ele) |
+| [`bootstrap.sh`](bootstrap.sh) | Command Line Tools → Homebrew → Brewfile → shell → mise → Karabiner → ajustes do macOS |
+| [`Brewfile`](Brewfile) | Tudo que vem do Homebrew e da App Store |
+| [`dotfiles/`](dotfiles/) | `.zshrc`, config do mise, gitignore global |
+| [`karabiner/`](karabiner/) | Regra do Fn: tocar abre emojis, segurar ativa o Wispr Flow |
+| [`macos/defaults.sh`](macos/defaults.sh) | Ajustes do sistema |
+| [`bin/`](bin/) | Scripts próprios (`memlog`) |
+| [`docs/`](docs/) | Um handoff por ferramenta |
+
+## Ferramentas
+
+### Base e terminal
+| Ferramenta | Para quê | Como instala |
+|---|---|---|
+| [Homebrew](docs/homebrew.md) | Gerenciador de pacotes (+ app gráfico) | `bootstrap.sh` |
+| [Shell](docs/shell.md) | zsh + Oh My Zsh + Starship + plugins + Nerd Font | Brewfile + `bootstrap.sh` |
+| [mise](docs/mise.md) | Versões de Node, Bun, Python e Rust | Brewfile |
+| [Git + gh](docs/git-github.md) | Versionamento e GitHub CLI | Brewfile |
+| [Orca](docs/orca.md) | Terminal e orquestração de agentes em worktrees | Brewfile |
+
+### Agentes de IA
+| Ferramenta | Para quê | Como instala |
+|---|---|---|
+| [Claude Code](docs/claude-code.md) | Agente principal | Instalador nativo |
+| [Codex](docs/codex.md) | Segundo agente, para revisão cruzada | Instalador standalone |
+| [Antigravity CLI](docs/antigravity.md) | Agente do Google (`agy`) | Instalador |
+| [omp](docs/omp.md) | Agente experimental com a IDE embutida | Instalador |
+| [ego lite](docs/ego-browser.md) | Navegador compartilhado com agentes | DMG |
+| [agentes.chat](docs/agentes-chat.md) | Chat de equipe com agentes | DMG |
+
+### Produtividade
+| Ferramenta | Para quê | Como instala |
+|---|---|---|
+| [Wispr Flow](docs/wispr-flow.md) | Ditado por voz (push-to-talk no Fn) | Brewfile |
+| [Karabiner-Elements](docs/karabiner.md) | Fn: tocar abre emojis, segurar ativa o Wispr | Brewfile + `karabiner/apply.sh` |
+| [CopyCat](docs/copycat.md) | Histórico do clipboard | DMG |
+| [Volumist](docs/volumist.md) | Volume por app | zip do GitHub |
+| [Crest](docs/crest.md) | Navegador com Spaces isolados | Brewfile |
+| [Google Chrome](docs/google-chrome.md) | Navegador e DevTools | Brewfile |
+| [WhatsApp](docs/whatsapp.md) | Mensagens | Brewfile |
+| [memlog](docs/memlog.md) | Log de uso de memória | `bin/` |
+
+### Desenvolvimento
+| Ferramenta | Para quê | Como instala |
+|---|---|---|
+| [Kiri](docs/kiri.md) | Containers, no lugar do Docker Desktop | Brewfile |
+| [Xcode e apps da Apple](docs/app-store.md) | iOS/macOS, Keynote, Pages… | Brewfile (`mas`) |
+| [AXe](docs/axe.md) | Agentes controlando o iOS Simulator | Brewfile |
+| [Android](docs/android.md) | Android Studio, SDK (e a questão do OpenJDK) | Brewfile |
+| [Stripe CLI](docs/stripe-cli.md) | Webhooks e testes de pagamento | Brewfile |
+| [Railway CLI](docs/railway.md) | Deploy | Brewfile |
+| [Mapbox CLI](docs/mapbox.md) | Mapas, tilesets e tokens | Instalador |
+| [Ninja](docs/build-tools.md) | Build para CMake e gyp | Brewfile |
+
+## Revisar as escolhas
+
+Cada handoff tem uma seção **"Alternativas para reavaliar"**. De tempos em tempos, peça ao agente: *"revise as escolhas do docs/ e me diga o que mudou no mercado"*. Ele deve pesquisar o estado atual antes de recomendar e registrar a decisão no "Histórico" do handoff.
+
+## Privacidade
+
+O repositório é público. Nada de e-mails, tokens, chaves, histórico do shell ou configurações com login. Cada máquina guarda os seus dados localmente.
