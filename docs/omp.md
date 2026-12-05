@@ -30,7 +30,7 @@ Alternativas: `brew trust can1357/tap && brew install can1357/tap/omp`, ou `mise
 
 ## Configuração
 
-Nenhuma versionada.
+Configurações compartilhadas, versionadas em `agents/` e instaladas com `./agents/apply.sh`: [Checklist de fechamento](checklist-de-fechamento.md) (extensão em `~/.omp/agent/extensions/`).
 
 ## Verificação
 

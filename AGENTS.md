@@ -26,6 +26,7 @@ A lista completa, em ordem, está em `docs/manual-steps.md`.
 - **Projetos pessoais do dono ficam fora.** Exemplo: apps próprios no `~/Applications`.
 - **Novos handoffs seguem `docs/_template.md`**, incluindo "Por que usamos" e "Alternativas". O dono quer reavaliar as escolhas com o tempo.
 - **Ao reavaliar uma ferramenta**, pesquise o estado atual das alternativas antes de recomendar. Compare com os pontos positivos listados no handoff e registre a decisão na seção "Histórico" dele.
+- **Configurações dos agentes** (hooks, extensões, skills) ficam em `agents/` e são instaladas por `agents/apply.sh`. Edite aqui e rode o script; não edite só a cópia em `~/`. Hooks de fim de turno precisam de trava contra loop: veja `docs/checklist-de-fechamento.md`.
 - **Mudou o Mac de referência** (instalou ou removeu algo)? Atualize o `Brewfile` ou o handoff, e o índice do `README.md`.
 
 ## Inventário rápido do Mac atual

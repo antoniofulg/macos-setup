@@ -32,6 +32,8 @@ Alternativas: `brew install --cask codex` ou `npm install -g @openai/codex`.
 
 As configurações ficam em `~/.codex/`. Não versionar aqui.
 
+Configurações compartilhadas, versionadas em `agents/` e instaladas com `./agents/apply.sh`: [Checklist de fechamento](checklist-de-fechamento.md) (confiar no hook pelo `/hooks`).
+
 ## Verificação
 
 ```sh

@@ -13,4 +13,5 @@ Em ordem, para um Mac zerado. O agente avisa antes de cada um e espera a confirm
 6. **Xcode:** abrir uma vez, aceitar a licença e instalar os simuladores que for usar.
 7. **Instalações fora do Homebrew:** a lista está no README. Cada handoff diz se precisa de login.
 8. **Logins nos apps:** Claude Code, Codex, Stripe (`stripe login`), Railway (`railway login`), WhatsApp, Chrome e os demais.
-9. **Logout e login** no macOS, para a tecla 🌐 assumir "Não Fazer Nada".
+9. **Configuração dos agentes:** depois de logar nos agentes, rodar `./agents/apply.sh` e, no Codex, confiar no hook novo pelo `/hooks` ([docs/checklist-de-fechamento.md](checklist-de-fechamento.md)).
+10. **Logout e login** no macOS, para a tecla 🌐 assumir "Não Fazer Nada".

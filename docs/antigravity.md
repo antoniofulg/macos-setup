@@ -28,7 +28,7 @@ O instalador coloca o `agy` em `~/.local/bin` e acrescenta uma linha de `PATH` n
 
 ## Configuração
 
-Nenhuma.
+Configurações compartilhadas, versionadas em `agents/` e instaladas com `./agents/apply.sh`: [Checklist de fechamento](checklist-de-fechamento.md) e a skill [auto-swarm](antigravity-auto-swarm.md), que liga o Swarm nativo.
 
 ## Verificação
 

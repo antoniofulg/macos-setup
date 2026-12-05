@@ -25,6 +25,7 @@ Depois, abra um agente nesta pasta e peça: **"siga o AGENTS.md e me ajude a ter
 | [`bootstrap.sh`](bootstrap.sh) | Command Line Tools → Homebrew → Brewfile → shell → mise → Karabiner → ajustes do macOS |
 | [`Brewfile`](Brewfile) | Tudo que vem do Homebrew e da App Store |
 | [`dotfiles/`](dotfiles/) | `.zshrc`, config do mise, gitignore global |
+| [`agents/`](agents/) | Configurações compartilhadas dos agentes (hooks, extensões, skills) + `apply.sh` |
 | [`karabiner/`](karabiner/) | Regra do Fn: tocar abre emojis, segurar ativa o Wispr Flow |
 | [`macos/defaults.sh`](macos/defaults.sh) | Ajustes do sistema |
 | [`bin/`](bin/) | Scripts próprios (`memlog`) |
@@ -50,6 +51,15 @@ Depois, abra um agente nesta pasta e peça: **"siga o AGENTS.md e me ajude a ter
 | [omp](docs/omp.md) | Agente experimental com a IDE embutida | Instalador |
 | [ego lite](docs/ego-browser.md) | Navegador compartilhado com agentes | DMG |
 | [agentes.chat](docs/agentes-chat.md) | Chat de equipe com agentes | DMG |
+
+### Configuração dos agentes
+
+Ajustes que valem para os agentes acima. Ficam em [`agents/`](agents/) e são instalados com `./agents/apply.sh` (idempotente; pula o agente que não estiver instalado).
+
+| Configuração | Para quê | Agentes |
+|---|---|---|
+| [Checklist de fechamento](docs/checklist-de-fechamento.md) | No fim de cada tarefa, o agente confere o pedido item por item e lista o que pulou, o que falhou e o que assumiu sem checar | Claude Code, Codex, Antigravity, omp |
+| [Antigravity: auto-swarm](docs/antigravity-auto-swarm.md) | O `agy` usa o Swarm nativo sozinho quando a tarefa pede vários papéis ou um modelo específico | Antigravity |
 
 ### Produtividade
 | Ferramenta | Para quê | Como instala |

@@ -33,6 +33,8 @@ Alternativa: `brew install --cask claude-code`, que não se atualiza sozinho.
 
 As configurações ficam em `~/.claude/`. Não versionar aqui, porque têm dados pessoais.
 
+Configurações compartilhadas, versionadas em `agents/` e instaladas com `./agents/apply.sh`: [Checklist de fechamento](checklist-de-fechamento.md).
+
 ## Verificação
 
 ```sh
