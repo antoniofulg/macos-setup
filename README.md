@@ -61,6 +61,9 @@ Ajustes que valem para os agentes acima. Ficam em [`agents/`](agents/) e são in
 | [Checklist de fechamento](docs/checklist-de-fechamento.md) | No fim de cada tarefa, o agente confere o pedido item por item e lista o que pulou, o que falhou e o que assumiu sem checar | Claude Code, Codex, Antigravity, omp |
 | [Modelos dos subagentes](docs/modelos-dos-subagentes.md) | Buscas delegadas rodam num modelo barato e análises num intermediário; a sessão principal fica no modelo escolhido | Claude Code, Codex, Antigravity, omp |
 | [Antigravity: auto-swarm](docs/antigravity-auto-swarm.md) | O `agy` usa o Swarm nativo sozinho quando a tarefa pede vários papéis ou um modelo específico | Antigravity |
+| [RTK](docs/rtk.md) | Condensa saídas de comandos (`git`, `ls`, `grep`, testes) via hook/extensão para economizar tokens (`Brewfile` + `apply.sh`) | Claude Code, Codex, Antigravity, omp |
+| [Caveman](docs/caveman.md) | Skill via `skills.sh` + regra ativa no `AGENTS.md` para respostas curtas e diretas, mantendo código e dados literais | Claude Code, Codex, Antigravity, omp |
+| [Regras do Orca](docs/orca.md#regras-condicionais-para-os-agentes) | Bloco condicional no `AGENTS.md` para usar `orca worktree` em workspaces do Orca e renomear a aba correta dentro do terminal do Orca | Claude Code, Codex, Antigravity, omp |
 
 ### Produtividade
 | Ferramenta | Para quê | Como instala |

@@ -22,6 +22,7 @@ brew "mise"                             # docs/mise.md
 brew "mas"                              # docs/app-store.md
 brew "ninja"                            # docs/build-tools.md
 brew "railway"                          # docs/railway.md
+brew "rtk"                              # docs/rtk.md
 brew "stripe/stripe-cli/stripe"         # docs/stripe-cli.md
 cask "libracoder/kiri/kiri"             # docs/kiri.md (substitui o Docker Desktop)
 cask "homebrew-app"                     # docs/homebrew.md (interface gráfica oficial)

@@ -5,6 +5,9 @@
 #   2. Antigravity: skill auto-swarm e plugin Swarm ligado.
 #   3. Modelos dos subagentes: busca num modelo barato, análise num intermediário (docs/modelos-dos-subagentes.md).
 #      Regra em ~/.agents/AGENTS.md, agentes do Claude/Antigravity/omp, papéis do omp e CLAUDE_CODE_SUBAGENT_MODEL.
+#   4. Regras condicionais do Orca: bloco marcado em ~/.agents/AGENTS.md (docs/orca.md).
+#   5. RTK: compressão de saída de comandos via hooks/extensão + bloco em ~/.agents/AGENTS.md (docs/rtk.md).
+#   6. Caveman: skill via skills.sh + bloco ativo em ~/.agents/AGENTS.md (docs/caveman.md).
 # Agente que não estiver instalado é pulado. Cada config alterada ganha um backup .bak-<timestamp>.
 set -euo pipefail
 here="${0:A:h}"
@@ -30,24 +33,96 @@ if [ -d "$HOME/.gemini/config" ]; then
   cp -R "$here/antigravity/skills/auto-swarm" "$HOME/.gemini/config/skills/auto-swarm"
 fi
 
-echo "==> Modelos dos subagentes: regra em ~/.agents/AGENTS.md (lida pelos quatro agentes)"
-/usr/bin/python3 -I - "$here/shared/subagent-models.md" "$HOME/.agents/AGENTS.md" <<'EOF'
+echo "==> Instruções compartilhadas em ~/.agents/AGENTS.md (lidas pelos quatro agentes)"
+/usr/bin/python3 -I - "$here/shared" "$HOME/.agents/AGENTS.md" <<'EOF'
 import os, re, shutil, sys, time
-src, dst = sys.argv[1], sys.argv[2]
-start, end = "<!-- macos-setup:subagent-models -->", "<!-- /macos-setup:subagent-models -->"
-block = f"{start}\n{open(src, encoding='utf-8').read().strip()}\n{end}\n"
-text = open(dst, encoding="utf-8").read() if os.path.exists(dst) else ""
-if start in text:
-    new = re.sub(re.escape(start) + r".*?" + re.escape(end) + r"\n?", lambda _: block, text, flags=re.S)
-else:
-    new = text.rstrip("\n") + ("\n\n" if text.strip() else "") + block
-if new != text:
-    if text:
+
+shared_dir, dst = sys.argv[1], sys.argv[2]
+orig = open(dst, encoding="utf-8").read() if os.path.exists(dst) else ""
+text = orig if orig.strip() else "# Global Agent Guidelines\n"
+
+blocks = [
+    ("orca-harness-rules.md", "<!-- macos-setup:orca-harness-rules -->", "<!-- /macos-setup:orca-harness-rules -->"),
+    ("subagent-models.md", "<!-- macos-setup:subagent-models -->", "<!-- /macos-setup:subagent-models -->"),
+    ("rtk-command-output.md", "<!-- rtk:command-output -->", "<!-- /rtk:command-output -->"),
+    ("caveman-mode.md", "<!-- macos-setup:caveman -->", "<!-- /macos-setup:caveman -->"),
+]
+
+for filename, start, end in blocks:
+    body = open(os.path.join(shared_dir, filename), encoding="utf-8").read().strip()
+    block = f"{start}\n{body}\n{end}\n"
+    if start in text:
+        text = re.sub(re.escape(start) + r".*?" + re.escape(end) + r"\n?", lambda _: block, text, flags=re.S)
+    elif filename == "orca-harness-rules.md" and "## Orca Harness Rules" in text:
+        # Migra uma seção antiga sem marcadores sem duplicar.
+        text = re.sub(
+            r"## Orca Harness Rules\b.*?(?=\n<!-- |\n## |\Z)",
+            lambda _: block,
+            text,
+            count=1,
+            flags=re.S,
+        )
+    else:
+        text = text.rstrip("\n") + ("\n\n" if text.strip() else "") + block
+
+if not text.endswith("\n"):
+    text += "\n"
+
+if text != orig:
+    if orig:
         shutil.copy2(dst, f"{dst}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    open(dst, "w", encoding="utf-8").write(new)
-print(f"    {dst}: bloco ok")
+    open(dst, "w", encoding="utf-8").write(text)
+    print(f"    {dst}: atualizado")
+else:
+    print(f"    {dst}: já atualizado")
 EOF
+
+for link_spec in \
+  "$HOME/.claude:CLAUDE.md" \
+  "$HOME/.codex:AGENTS.md" \
+  "$HOME/.gemini/config:AGENTS.md" \
+  "$HOME/.omp/agent:AGENTS.md"; do
+  dir="${link_spec%%:*}"
+  name="${link_spec##*:}"
+  if [ -d "$dir" ] && [ ! -e "$dir/$name" ] && [ ! -L "$dir/$name" ]; then
+    ln -s "$HOME/.agents/AGENTS.md" "$dir/$name"
+    echo "    $dir/$name -> ~/.agents/AGENTS.md"
+  fi
+done
+
+echo "==> Caveman: skill via skills.sh (~/.agents/skills/caveman + symlink Claude Code)"
+caveman_dir="$HOME/.agents/skills/caveman"
+if [ ! -f "$caveman_dir/SKILL.md" ] || ([ -d "$HOME/.claude" ] && [ ! -e "$HOME/.claude/skills/caveman" ]); then
+  if command -v bunx >/dev/null 2>&1; then
+    env -u CLAUDE_CONFIG_DIR -u CODEX_HOME bunx skills add juliusbrussee/caveman --skill caveman -g -y -a codex -a claude-code
+  elif command -v npx >/dev/null 2>&1; then
+    env -u CLAUDE_CONFIG_DIR -u CODEX_HOME npx --yes skills add juliusbrussee/caveman --skill caveman -g -y -a codex -a claude-code
+  else
+    echo "    bunx/npx não encontrado; rode depois: env -u CLAUDE_CONFIG_DIR -u CODEX_HOME npx --yes skills add juliusbrussee/caveman --skill caveman -g -y -a codex -a claude-code"
+  fi
+else
+  echo "    caveman: ok (~/.agents/skills/caveman)"
+fi
+
+if command -v rtk >/dev/null 2>&1; then
+  echo "==> RTK: plugin (Antigravity) e extensão (omp)"
+  if [ -d "$HOME/.gemini/config" ] && [ ! -f "$HOME/.gemini/config/plugins/rtk/hooks.json" ]; then
+    rtk init -g --agent antigravity
+    rm -rf "$HOME/.gemini/config/plugins/rtk/rules"
+    echo "    Antigravity: plugin rtk instalado (rules/ removida; instrução fica em ~/.agents/AGENTS.md)"
+  elif [ -d "$HOME/.gemini/config" ]; then
+    echo "    Antigravity: plugin rtk ok"
+  fi
+  if [ -d "$HOME/.omp/agent" ] && [ ! -f "$HOME/.omp/agent/extensions/rtk.ts" ]; then
+    rtk init -g --agent omp
+    echo "    omp: extensão rtk.ts instalada"
+  elif [ -d "$HOME/.omp/agent" ]; then
+    echo "    omp: extensão rtk.ts ok"
+  fi
+else
+  echo "==> RTK: binário não encontrado (instale com: brew install rtk); hooks pulados."
+fi
 
 echo "==> Modelos dos subagentes: arquivos dos agentes"
 if [ -d "$HOME/.claude" ]; then
@@ -139,23 +214,55 @@ def set_subagent_model(path):
     print(f"    {path}: CLAUDE_CODE_SUBAGENT_MODEL=sonnet")
 
 
+def ensure_rtk_pretool(path, cmd):
+    data = load(path)
+    if data is None:
+        return
+    pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
+    already = any(
+        isinstance(g, dict)
+        and any(isinstance(h, dict) and h.get("command") == cmd for h in g.get("hooks", []))
+        for g in pre
+    )
+    if not already:
+        pre.append({"matcher": "Bash", "hooks": [{"type": "command", "command": cmd}]})
+        save(path, data)
+        print(f"    {path}: PreToolUse ({cmd}) adicionado")
+    else:
+        print(f"    {path}: PreToolUse ({cmd}) ok")
+
+
+HAS_RTK = shutil.which("rtk") is not None
+
 if os.path.isdir(f"{HOME}/.claude"):
     print("==> Claude Code")
     add_stop_group(f"{HOME}/.claude/settings.json", "claude", {})
     set_subagent_model(f"{HOME}/.claude/settings.json")
+    if HAS_RTK:
+        ensure_rtk_pretool(f"{HOME}/.claude/settings.json", "rtk hook claude")
     profiles = f"{HOME}/Library/Application Support/orca/claude-profiles"
     if os.path.isdir(profiles):
         for name in sorted(os.listdir(profiles)):
             path = f"{profiles}/{name}/home/settings.json"
             if os.path.exists(path):
                 set_subagent_model(path)
+                if HAS_RTK:
+                    ensure_rtk_pretool(path, "rtk hook claude")
 else:
     print("    Claude Code não encontrado (~/.claude): pulei.")
 
 if os.path.isdir(f"{HOME}/.codex"):
     print("==> Codex")
     add_stop_group(f"{HOME}/.codex/hooks.json", "codex", {"statusMessage": "Checklist de fechamento"})
-    print("    Falta confiar no hook: abra o Codex e use /hooks.")
+    if HAS_RTK:
+        ensure_rtk_pretool(f"{HOME}/.codex/hooks.json", "rtk hook codex")
+        codex_accounts = f"{HOME}/Library/Application Support/orca/codex-accounts"
+        if os.path.isdir(codex_accounts):
+            for name in sorted(os.listdir(codex_accounts)):
+                path = f"{codex_accounts}/{name}/home/hooks.json"
+                if os.path.exists(path):
+                    ensure_rtk_pretool(path, "rtk hook codex")
+    print("    Falta confiar nos hooks novos: abra o Codex e use /hooks.")
 else:
     print("    Codex não encontrado (~/.codex): pulei.")
 
