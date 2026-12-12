@@ -1,15 +1,19 @@
-// Checklist de fechamento: when a run that used tools ends, ask the agent once to
-// check the request item by item and end with "Pulei / Falhou / Assumi sem checar".
+// Check completion privately and report only material exceptions.
 // omp twin of ~/.agents/hooks/turn-checklist.py (Claude Code, Codex, Antigravity).
-// Set TURN_CHECKLIST=off to disable it for a session.
-const MARKER = 'Checklist de fechamento'
-const TEXT = `${MARKER}: antes de entregar, confira o pedido do usuário item por item. Se algo do pedido ficou por fazer e você consegue fazer agora, faça antes de entregar. Depois termine a resposta com:
+// Set TURN_CHECKLIST=off to disable the fallback for a session.
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
-- Pulei: o que foi pedido e não fiz, e por quê.
-- Falhou: o que tentei e não deu certo, com o erro.
-- Assumi sem checar: o que dei como certo sem conferir na fonte.
+const MARKER = '[internal completion check]'
 
-Escreva "nada" no item que não se aplicar. Seja breve e não repita a resposta anterior.`
+function readConfig(path: string): string {
+  try {
+    return readFileSync(join(homedir(), path), 'utf8')
+  } catch {
+    return ''
+  }
+}
 
 type Part = { type?: string; text?: string }
 type Msg = { role?: string; content?: string | Part[] }
@@ -44,14 +48,15 @@ export default function (pi: any) {
     )
     if (!usedTools) return
 
-    const lastAssistant = [...messages].reverse().find((m) => m?.role === 'assistant')
-    if (lastAssistant && textOf(lastAssistant).includes('Assumi sem checar')) return
-
+    if (readConfig('.omp/agent/AGENTS.md').includes('<!-- macos-setup:turn-checklist -->')) return
+    const rule = readConfig('.agents/hooks/turn-checklist.md').trim()
+    if (!rule) return
+    const prompt = `${MARKER} ${rule}\nThe answer has already been sent. If nothing new needs reporting, end silently.`
     continuing = true
     // Defer: agent_end handlers are awaited, and the follow-up starts a new run.
     setTimeout(() => {
       Promise.resolve()
-        .then(() => pi.sendUserMessage(TEXT))
+        .then(() => pi.sendUserMessage(prompt))
         .catch(() => {
           continuing = false
         })

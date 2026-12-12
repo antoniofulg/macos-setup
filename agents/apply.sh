@@ -13,8 +13,9 @@ set -euo pipefail
 here="${0:A:h}"
 orca_profiles="$HOME/Library/Application Support/orca/claude-profiles"
 
-echo "==> Checklist de fechamento: script compartilhado"
+echo "==> Completion check: shared hook"
 mkdir -p "$HOME/.agents/hooks"
+cp "$here/shared/turn-checklist.md" "$HOME/.agents/hooks/turn-checklist.md"
 cp "$here/hooks/turn-checklist.py" "$HOME/.agents/hooks/turn-checklist.py"
 chmod +x "$HOME/.agents/hooks/turn-checklist.py"
 
@@ -26,15 +27,8 @@ else
   echo "    omp não encontrado (~/.omp/agent): pulei."
 fi
 
-if [ -d "$HOME/.gemini/config" ]; then
-  echo "==> Antigravity: skill auto-swarm"
-  mkdir -p "$HOME/.gemini/config/skills"
-  rm -rf "$HOME/.gemini/config/skills/auto-swarm"
-  cp -R "$here/antigravity/skills/auto-swarm" "$HOME/.gemini/config/skills/auto-swarm"
-fi
-
 echo "==> Instruções compartilhadas em ~/.agents/AGENTS.md (lidas pelos quatro agentes)"
-/usr/bin/python3 -I - "$here/shared" "$HOME/.agents/AGENTS.md" <<'EOF'
+/usr/bin/python3 -I - "$here/shared" "$HOME/.agents/AGENTS.md" "${1:-}" <<'EOF'
 import os, re, shutil, sys, time
 
 shared_dir, dst = sys.argv[1], sys.argv[2]
@@ -47,6 +41,10 @@ blocks = [
     ("rtk-command-output.md", "<!-- rtk:command-output -->", "<!-- /rtk:command-output -->"),
     ("caveman-mode.md", "<!-- macos-setup:caveman -->", "<!-- /macos-setup:caveman -->"),
 ]
+
+if sys.argv[3] == "--checklist-only":
+    blocks = []
+blocks.append(("turn-checklist.md", "<!-- macos-setup:turn-checklist -->", "<!-- /macos-setup:turn-checklist -->"))
 
 for filename, start, end in blocks:
     body = open(os.path.join(shared_dir, filename), encoding="utf-8").read().strip()
@@ -77,6 +75,19 @@ if text != orig:
 else:
     print(f"    {dst}: já atualizado")
 EOF
+
+# Refresh the completion check without touching other agent settings.
+if [[ "${1:-}" == "--checklist-only" ]]; then
+  exit 0
+fi
+
+if [ -d "$HOME/.gemini/config" ]; then
+  echo "==> Antigravity: skill auto-swarm"
+  mkdir -p "$HOME/.gemini/config/skills"
+  rm -rf "$HOME/.gemini/config/skills/auto-swarm"
+  cp -R "$here/antigravity/skills/auto-swarm" "$HOME/.gemini/config/skills/auto-swarm"
+fi
+
 
 for link_spec in \
   "$HOME/.claude:CLAUDE.md" \
@@ -253,7 +264,7 @@ else:
 
 if os.path.isdir(f"{HOME}/.codex"):
     print("==> Codex")
-    add_stop_group(f"{HOME}/.codex/hooks.json", "codex", {"statusMessage": "Checklist de fechamento"})
+    add_stop_group(f"{HOME}/.codex/hooks.json", "codex", {"statusMessage": "Checking completion"})
     if HAS_RTK:
         ensure_rtk_pretool(f"{HOME}/.codex/hooks.json", "rtk hook codex")
         codex_accounts = f"{HOME}/Library/Application Support/orca/codex-accounts"

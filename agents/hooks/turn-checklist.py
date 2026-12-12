@@ -1,26 +1,44 @@
 #!/usr/bin/python3
-"""Stop hook: before an agent hands a turn back, make it check the request item
-by item and end with "Pulei / Falhou / Assumi sem checar".
+"""Stop hook: check completion privately and report only material exceptions.
 
 Shared by Claude Code, Codex and Antigravity (agy). Usage:
     turn-checklist.py claude|codex|antigravity   (hook payload on stdin)
 
 Fires at most once per turn (stop_hook_active / continuationActive guard), and
 only on turns that used tools: plain Q&A turns are left alone.
-Set TURN_CHECKLIST=off to disable it for a session.
+Only profiles without the shared instructions need a follow-up.
+Set TURN_CHECKLIST=off to disable this fallback for a session.
 """
 import json
 import os
 import sys
+from pathlib import Path
 
-MARKER = "Checklist de fechamento"
-REASON = f"""{MARKER}: antes de entregar, confira o pedido do usuário item por item. Se algo do pedido ficou por fazer e você consegue fazer agora, faça antes de entregar. Depois termine a resposta com:
+MARKER = "[internal completion check]"
+BLOCK = "<!-- macos-setup:turn-checklist -->"
 
-- Pulei: o que foi pedido e não fiz, e por quê.
-- Falhou: o que tentei e não deu certo, com o erro.
-- Assumi sem checar: o que dei como certo sem conferir na fonte.
 
-Escreva "nada" no item que não se aplicar. Seja breve e não repita a resposta anterior."""
+def has_review(harness):
+    home = Path.home()
+    if harness == "claude":
+        path = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude") / "CLAUDE.md"
+    elif harness == "codex":
+        path = Path(os.environ.get("CODEX_HOME") or home / ".codex") / "AGENTS.md"
+    else:
+        path = home / ".gemini/config/AGENTS.md"
+    try:
+        text = path.read_text(encoding="utf-8")
+        if harness == "claude" and "@~/.agents/AGENTS.md" in text.splitlines():
+            text = (home / ".agents/AGENTS.md").read_text(encoding="utf-8")
+        return BLOCK in text
+    except OSError:
+        return False
+
+
+def fallback_prompt():
+    rule = (Path.home() / ".agents/hooks/turn-checklist.md").read_text(encoding="utf-8")
+    return f"{MARKER} {rule.strip()}\nThe answer has already been sent. If nothing new needs reporting, end silently."
+
 
 TAIL_BYTES = 4 * 1024 * 1024
 
@@ -113,26 +131,26 @@ def main():
         return
 
     if harness == "antigravity":
-        allow, block = {"decision": ""}, {"decision": "continue", "reason": REASON}
+        allow, decision = {"decision": ""}, "continue"
         already_continued = event.get("continuationActive")
         normal_end = event.get("terminationReason", "NO_TOOL_CALL") == "NO_TOOL_CALL"
         step, path = antigravity_step, event.get("transcriptPath")
     else:
-        allow, block = {}, {"decision": "block", "reason": REASON}
+        allow, decision = {}, "block"
         already_continued = event.get("stop_hook_active")
         normal_end = True
         step = codex_step if harness == "codex" else claude_step
         path = event.get("transcript_path")
 
-    last = event.get("last_assistant_message") or ""
     skip = (
         os.environ.get("TURN_CHECKLIST", "").lower() in ("off", "0", "false")
         or already_continued
         or not normal_end
-        or "Assumi sem checar" in last
+        or has_review(harness)
         or turn_state(step, path) != "tool"
     )
-    print(json.dumps(allow if skip else block, ensure_ascii=False))
+    result = allow if skip else {"decision": decision, "reason": fallback_prompt()}
+    print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":
