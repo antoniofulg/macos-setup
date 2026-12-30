@@ -72,6 +72,7 @@ Ajustes que valem para os agentes acima. Ficam em [`agents/`](agents/) e são in
 | [Karabiner-Elements](docs/karabiner.md) | Fn: tocar abre emojis, segurar ativa o Wispr | Brewfile + `karabiner/apply.sh` |
 | [CopyCat](docs/copycat.md) | Histórico do clipboard | DMG |
 | [Volumist](docs/volumist.md) | Volume por app | zip do GitHub |
+| [Vitals](docs/vitals.md) | Monitor nativo de CPU, Memória, Storage e Processos na barra de menu (Liquid Glass) | zip do GitHub (`github.com/antoniofulg/vitals`) |
 | [Crest](docs/crest.md) | Navegador com Spaces isolados | Brewfile |
 | [Google Chrome](docs/google-chrome.md) | Navegador e DevTools | Brewfile |
 | [WhatsApp](docs/whatsapp.md) | Mensagens | Brewfile |
