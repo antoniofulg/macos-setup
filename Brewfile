@@ -27,6 +27,7 @@ brew "stripe/stripe-cli/stripe"         # docs/stripe-cli.md
 cask "libracoder/kiri/kiri"             # docs/kiri.md (substitui o Docker Desktop)
 cask "homebrew-app"                     # docs/homebrew.md (interface gráfica oficial)
 cask "stablyai/orca/orca"               # docs/orca.md
+cask "tailscale-app"                    # docs/tailscale.md (pede sudo)
 
 # ---------------------------------------------------------------- Mobile
 brew "cameroncooke/axe/axe"             # docs/axe.md

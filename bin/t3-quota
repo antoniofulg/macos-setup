@@ -1,0 +1,41 @@
+#!/usr/bin/python3
+"""Print T3 Code provider subscription quota summary ordered by remaining capacity.
+
+Usage:
+    t3-quota [--fresh] [--json] [--model <slug>]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".agents" / "hooks"))
+import t3_quota_lib as qlib  # noqa: E402
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Show T3 Code provider quota limits.")
+    parser.add_argument("--fresh", action="store_true", help="Bypass 20s cache.")
+    parser.add_argument("--json", action="store_true", help="Output evaluated JSON.")
+    parser.add_argument("--model", default=None, help="Filter applicable windows for a model slug.")
+    args = parser.parse_args()
+
+    data = qlib.fetch_limits(fresh=args.fresh)
+    if data is None:
+        print("t3-quota: could not read limits from local T3 server.", file=sys.stderr)
+        return 1
+
+    evaluated = qlib.evaluate_all(data, model=args.model)
+    if args.json:
+        print(json.dumps(evaluated, ensure_ascii=False, indent=2))
+        return 0
+
+    for line in qlib.format_summary_lines(evaluated):
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

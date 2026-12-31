@@ -48,7 +48,7 @@ Configuração e histórico locais do RTK ficam em `~/Library/Application Suppor
 
 ### Pontos de atenção
 
-- **Marcador único no `AGENTS.md`:** não usamos `rtk init -g --codex` diretamente porque ele adiciona `@<CODEX_HOME>/RTK.md` ao `AGENTS.md`, que é um symlink compartilhado entre os quatro agentes. Por isso `rtk init --show` e `rtk init --codex --show` exibem `[--] Global CLAUDE.md / AGENTS.md: exists but rtk not configured` mesmo com os hooks `[ok]`.
+- **Marcador único no `AGENTS.md`:** não usamos `rtk init -g --codex` diretamente porque ele adiciona `@<CODEX_HOME>/RTK.md` ao `AGENTS.md`, que é compartilhado entre os quatro agentes (três por symlink, o Claude Code por import no `CLAUDE.md`). Por isso `rtk init --show` e `rtk init --codex --show` exibem `[--] Global CLAUDE.md / AGENTS.md: exists but rtk not configured` mesmo com os hooks `[ok]`.
 - **Antigravity (`decision: "allow"`):** `rtk hook antigravity` sempre devolve `"decision": "allow"`. Se você sair de `"toolPermission": "always-proceed"`, o hook auto-aprovará comandos `run_command` que casarem.
 - **Antigravity (`--show`):** no RTK `1.3.0`, `rtk init --agent antigravity --show` imprime o status do Claude por limitação da CLI; valide com `agy plugin list`.
 - **Codex (sandbox `workspace-write`):** o tracking em `history.db` precisa de permissão de escrita em `~/Library/Application Support/rtk`.

@@ -1,0 +1,22 @@
+{
+  "boringSidebarEnabled": true,
+  "boringSidebarMultilineRows": true,
+  "threadPopoutWindowsEnabled": true,
+  "sidebarThreadGroupTint": true,
+  "sidebarWorkingShelfEnabled": true,
+  "sidebarProjectGroupingMode": "repository",
+  "sidebarProjectSortOrder": "updated_at",
+  "sidebarThreadSortOrder": "updated_at",
+  "browserLinkTarget": "system",
+  "diffFilesCollapsed": true,
+  "diffIgnoreWhitespace": true,
+  "diffLayout": "stacked",
+  "diffColorScheme": "red-green",
+  "chatWidth": "comfortable",
+  "htmlPreviewWidth": "chat",
+  "wordWrap": true,
+  "sendShortcut": "enter",
+  "followUpBehavior": "steer",
+  "composerRichTextEnabled": true,
+  "showSkillsInSlashMenu": true
+}

@@ -5,19 +5,31 @@
 #   2. Antigravity: skill auto-swarm e plugin Swarm ligado.
 #   3. Modelos dos subagentes: busca num modelo barato, análise num intermediário (docs/modelos-dos-subagentes.md).
 #      Regra em ~/.agents/AGENTS.md, agentes do Claude/Antigravity/omp, papéis do omp e CLAUDE_CODE_SUBAGENT_MODEL.
-#   4. Regras condicionais do Orca: bloco marcado em ~/.agents/AGENTS.md (docs/orca.md).
+#   4. Regras do Orca: gatilho curto em ~/.agents/AGENTS.md + regras completas em ~/.agents/orca.md (docs/orca.md).
 #   5. RTK: compressão de saída de comandos via hooks/extensão + bloco em ~/.agents/AGENTS.md (docs/rtk.md).
 #   6. Caveman: skill via skills.sh + bloco ativo em ~/.agents/AGENTS.md (docs/caveman.md).
+#   7. Roteamento multi-máquina: gatilho curto em ~/.agents/AGENTS.md que aponta para ~/.agents/machines.md local (docs/tailscale.md).
+#   8. ~/.claude/CLAUDE.md: importa ~/.agents/AGENTS.md e acrescenta regras só do Claude (docs/claude-md.md).
+#   9. Segunda conta Claude (~/.claude-2) com symlinks para ~/.claude + preferências do T3 Code (docs/t3-code.md).
+#  10. Proteção de cotas e watchdog do T3 Code: t3-quota, PreToolUse guard (0% bloqueia, 1-4% avisa, >=5% livre), regra em AGENTS.md e LaunchAgent com.user.t3-watchdog (docs/t3-code.md).
 # Agente que não estiver instalado é pulado. Cada config alterada ganha um backup .bak-<timestamp>.
 set -euo pipefail
 here="${0:A:h}"
 orca_profiles="$HOME/Library/Application Support/orca/claude-profiles"
 
-echo "==> Completion check: shared hook"
-mkdir -p "$HOME/.agents/hooks"
+echo "==> Completion check & T3 quota hooks: shared hooks"
+mkdir -p "$HOME/.agents/hooks" "$HOME/.local/bin"
 cp "$here/shared/turn-checklist.md" "$HOME/.agents/hooks/turn-checklist.md"
 cp "$here/hooks/turn-checklist.py" "$HOME/.agents/hooks/turn-checklist.py"
 chmod +x "$HOME/.agents/hooks/turn-checklist.py"
+cp "$here/hooks/t3_quota_lib.py" "$HOME/.agents/hooks/t3_quota_lib.py"
+cp "$here/hooks/t3-quota-guard.py" "$HOME/.agents/hooks/t3-quota-guard.py"
+cp "$here/hooks/t3-watchdog.py" "$HOME/.agents/hooks/t3-watchdog.py"
+chmod +x "$HOME/.agents/hooks/t3-quota-guard.py" "$HOME/.agents/hooks/t3-watchdog.py"
+if [ -f "$here/../bin/t3-quota" ]; then
+  cp "$here/../bin/t3-quota" "$HOME/.local/bin/t3-quota"
+  chmod +x "$HOME/.local/bin/t3-quota"
+fi
 
 if [ -d "$HOME/.omp/agent" ]; then
   echo "==> omp: extensão"
@@ -27,7 +39,7 @@ else
   echo "    omp não encontrado (~/.omp/agent): pulei."
 fi
 
-echo "==> Instruções compartilhadas em ~/.agents/AGENTS.md (lidas pelos quatro agentes)"
+echo "==> Instruções compartilhadas em ~/.agents/AGENTS.md (lidas pelos quatro agentes; o Claude importa via CLAUDE.md)"
 /usr/bin/python3 -I - "$here/shared" "$HOME/.agents/AGENTS.md" "${1:-}" <<'EOF'
 import os, re, shutil, sys, time
 
@@ -37,6 +49,8 @@ text = orig if orig.strip() else "# Global Agent Guidelines\n"
 
 blocks = [
     ("orca-harness-rules.md", "<!-- macos-setup:orca-harness-rules -->", "<!-- /macos-setup:orca-harness-rules -->"),
+    ("machine-topology.md", "<!-- macos-setup:machine-topology -->", "<!-- /macos-setup:machine-topology -->"),
+    ("t3-quota-routing.md", "<!-- macos-setup:t3-quota-routing -->", "<!-- /macos-setup:t3-quota-routing -->"),
     ("subagent-models.md", "<!-- macos-setup:subagent-models -->", "<!-- /macos-setup:subagent-models -->"),
     ("rtk-command-output.md", "<!-- rtk:command-output -->", "<!-- /rtk:command-output -->"),
     ("caveman-mode.md", "<!-- macos-setup:caveman -->", "<!-- /macos-setup:caveman -->"),
@@ -89,8 +103,10 @@ if [ -d "$HOME/.gemini/config" ]; then
 fi
 
 
+echo "==> Orca: regras completas em ~/.agents/orca.md (o AGENTS.md só diz quando ler)"
+cp "$here/shared/orca.md" "$HOME/.agents/orca.md"
+
 for link_spec in \
-  "$HOME/.claude:CLAUDE.md" \
   "$HOME/.codex:AGENTS.md" \
   "$HOME/.gemini/config:AGENTS.md" \
   "$HOME/.omp/agent:AGENTS.md"; do
@@ -101,6 +117,17 @@ for link_spec in \
     echo "    $dir/$name -> ~/.agents/AGENTS.md"
   fi
 done
+
+if [ -d "$HOME/.claude" ]; then
+  echo "==> Claude Code: ~/.claude/CLAUDE.md (importa ~/.agents/AGENTS.md + regras só do Claude)"
+  claude_md="$HOME/.claude/CLAUDE.md"
+  if [ -L "$claude_md" ]; then
+    rm "$claude_md"
+  elif [ -f "$claude_md" ] && ! cmp -s "$here/claude/CLAUDE.md" "$claude_md"; then
+    cp "$claude_md" "$claude_md.bak-$(date +%Y%m%d-%H%M%S)"
+  fi
+  cp "$here/claude/CLAUDE.md" "$claude_md"
+fi
 
 echo "==> Caveman: skill via skills.sh (~/.agents/skills/caveman + symlink Claude Code)"
 caveman_dir="$HOME/.agents/skills/caveman"
@@ -225,6 +252,16 @@ def set_subagent_model(path):
     print(f"    {path}: CLAUDE_CODE_SUBAGENT_MODEL=sonnet")
 
 
+def disable_synced_plugins(path):
+    data = load(path)
+    if data is None:
+        return
+    if data.get("syncClaudeAiPlugins") is not False:
+        data["syncClaudeAiPlugins"] = False
+        save(path, data)
+    print(f"    {path}: syncClaudeAiPlugins=false")
+
+
 def ensure_rtk_pretool(path, cmd):
     data = load(path)
     if data is None:
@@ -243,12 +280,43 @@ def ensure_rtk_pretool(path, cmd):
         print(f"    {path}: PreToolUse ({cmd}) ok")
 
 
+QUOTA_CMD = '/usr/bin/python3 "$HOME/.agents/hooks/t3-quota-guard.py" '
+QUOTA_MATCHER_CLAUDE = "mcp__t3-code__(delegate_task|tool_call|t3_thread_launch|create_threads)"
+QUOTA_MATCHER_GENERIC = ".*(delegate_task|tool_call|t3_thread_launch|create_threads).*"
+
+
+def ensure_quota_pretool(path, harness, matcher, extra):
+    data = load(path)
+    if data is None:
+        return
+    cmd = QUOTA_CMD + harness
+    pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
+    entry = {"matcher": matcher, "hooks": [{"type": "command", "command": cmd, "timeout": 5, **extra}]}
+    filtered = [
+        g
+        for g in pre
+        if not (
+            isinstance(g, dict)
+            and any(isinstance(h, dict) and "t3-quota-guard" in h.get("command", "") for h in g.get("hooks", []))
+        )
+    ]
+    new_pre = [entry, *filtered] if harness == "claude" else [*filtered, entry]
+    if new_pre != pre:
+        pre[:] = new_pre
+        save(path, data)
+        print(f"    {path}: PreToolUse (t3-quota-guard) atualizado")
+    else:
+        print(f"    {path}: PreToolUse (t3-quota-guard) ok")
+
+
 HAS_RTK = shutil.which("rtk") is not None
 
 if os.path.isdir(f"{HOME}/.claude"):
     print("==> Claude Code")
     add_stop_group(f"{HOME}/.claude/settings.json", "claude", {})
+    ensure_quota_pretool(f"{HOME}/.claude/settings.json", "claude", QUOTA_MATCHER_CLAUDE, {})
     set_subagent_model(f"{HOME}/.claude/settings.json")
+    disable_synced_plugins(f"{HOME}/.claude/settings.json")
     if HAS_RTK:
         ensure_rtk_pretool(f"{HOME}/.claude/settings.json", "rtk hook claude")
     profiles = f"{HOME}/Library/Application Support/orca/claude-profiles"
@@ -256,6 +324,7 @@ if os.path.isdir(f"{HOME}/.claude"):
         for name in sorted(os.listdir(profiles)):
             path = f"{profiles}/{name}/home/settings.json"
             if os.path.exists(path):
+                ensure_quota_pretool(path, "claude", QUOTA_MATCHER_CLAUDE, {})
                 set_subagent_model(path)
                 if HAS_RTK:
                     ensure_rtk_pretool(path, "rtk hook claude")
@@ -265,13 +334,26 @@ else:
 if os.path.isdir(f"{HOME}/.codex"):
     print("==> Codex")
     add_stop_group(f"{HOME}/.codex/hooks.json", "codex", {"statusMessage": "Checking completion"})
+    ensure_quota_pretool(
+        f"{HOME}/.codex/hooks.json",
+        "codex",
+        QUOTA_MATCHER_GENERIC,
+        {"statusMessage": "Checking T3 provider quota"},
+    )
     if HAS_RTK:
         ensure_rtk_pretool(f"{HOME}/.codex/hooks.json", "rtk hook codex")
-        codex_accounts = f"{HOME}/Library/Application Support/orca/codex-accounts"
-        if os.path.isdir(codex_accounts):
-            for name in sorted(os.listdir(codex_accounts)):
-                path = f"{codex_accounts}/{name}/home/hooks.json"
-                if os.path.exists(path):
+    codex_accounts = f"{HOME}/Library/Application Support/orca/codex-accounts"
+    if os.path.isdir(codex_accounts):
+        for name in sorted(os.listdir(codex_accounts)):
+            path = f"{codex_accounts}/{name}/home/hooks.json"
+            if os.path.exists(path):
+                ensure_quota_pretool(
+                    path,
+                    "codex",
+                    QUOTA_MATCHER_GENERIC,
+                    {"statusMessage": "Checking T3 provider quota"},
+                )
+                if HAS_RTK:
                     ensure_rtk_pretool(path, "rtk hook codex")
     print("    Falta confiar nos hooks novos: abra o Codex e use /hooks.")
 else:
@@ -285,8 +367,16 @@ if os.path.isdir(cfg_dir):
     if data is not None:
         # Formato do agy: grupos com nome, cada um com eventos -> lista de handlers.
         data["turn-checklist"] = {"Stop": [{"type": "command", "command": CMD + "antigravity", "timeout": 10}]}
+        data["t3-quota-guard"] = {
+            "PreToolUse": [
+                {
+                    "matcher": QUOTA_MATCHER_GENERIC,
+                    "hooks": [{"type": "command", "command": QUOTA_CMD + "antigravity", "timeout": 5}],
+                }
+            ]
+        }
         save(path, data)
-        print(f"    {path}: Stop hook ok")
+        print(f"    {path}: Stop + PreToolUse (t3-quota-guard) hooks ok")
     path = f"{cfg_dir}/config.json"
     data = load(path)
     if data is not None and os.path.exists(path):
@@ -300,5 +390,155 @@ if os.path.isdir(cfg_dir):
 else:
     print("    Antigravity não encontrado (~/.gemini/config): pulei.")
 EOF
+
+if [ -d "$HOME/.claude" ]; then
+  echo "==> Claude Code (segunda conta): ~/.claude-2 (symlinks para configs de ~/.claude, login/sessões isolados)"
+  mkdir -p "$HOME/.claude-2"
+  for item in settings.json CLAUDE.md keybindings.json statusline.sh orca-agent-view.json agents hooks skills themes rm-guard; do
+    src="$HOME/.claude/$item"
+    dst="$HOME/.claude-2/$item"
+    if [ -e "$src" ]; then
+      if [ -L "$dst" ]; then
+        if [ "$(readlink "$dst")" != "$src" ]; then
+          ln -sfn "$src" "$dst"
+          echo "    ~/.claude-2/$item -> ~/.claude/$item (atualizado)"
+        fi
+      elif [ ! -e "$dst" ]; then
+        ln -s "$src" "$dst"
+        echo "    ~/.claude-2/$item -> ~/.claude/$item"
+      else
+        echo "    ~/.claude-2/$item já existe como arquivo/pasta própria: mantido."
+      fi
+    fi
+  done
+fi
+
+if [ -f "$here/t3-code/settings.json" ] && ([ -d "$HOME/.t3/userdata" ] || [ -d "/Applications/T3 Code (Beta).app" ] || [ -d "/Applications/T3 Code.app" ]); then
+  echo "==> T3 Code: ~/.t3/userdata/settings.json"
+  /usr/bin/python3 -I - "$here/t3-code/settings.json" "$HOME/.t3/userdata/settings.json" <<'EOF'
+import json, os, shutil, sys, time
+
+src_path, dst_path = sys.argv[1], sys.argv[2]
+with open(src_path, encoding="utf-8") as f:
+    template = json.load(f)
+
+if os.path.exists(dst_path):
+    try:
+        with open(dst_path, encoding="utf-8-sig") as f:
+            current = json.load(f)
+    except ValueError as e:
+        print(f"    {dst_path} não é JSON válido ({e}); não mexi nele.")
+        sys.exit(0)
+else:
+    current = {}
+
+merged = dict(current)
+for key, val in template.items():
+    if key == "providerInstances" and isinstance(val, dict):
+        cur_instances = dict(merged.get("providerInstances") or {})
+        for inst_id, inst_cfg in val.items():
+            existing = cur_instances.get(inst_id)
+            if isinstance(existing, dict):
+                updated = dict(existing)
+                for k, v in inst_cfg.items():
+                    if k == "config" and isinstance(v, dict) and isinstance(updated.get("config"), dict):
+                        updated["config"] = {**updated["config"], **v}
+                    else:
+                        updated[k] = v
+                cur_instances[inst_id] = updated
+            else:
+                cur_instances[inst_id] = inst_cfg
+        merged["providerInstances"] = cur_instances
+    elif key == "storageCleanup" and isinstance(val, dict) and isinstance(merged.get(key), dict):
+        merged[key] = {**merged[key], **val}
+    else:
+        merged[key] = val
+
+if merged != current:
+    if os.path.exists(dst_path):
+        shutil.copy2(dst_path, f"{dst_path}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+    os.makedirs(os.path.dirname(dst_path), exist_ok=True)
+    with open(dst_path, "w", encoding="utf-8") as f:
+        json.dump(merged, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    print(f"    {dst_path}: atualizado (reinicie o T3 Code se estiver aberto)")
+else:
+    print(f"    {dst_path}: já atualizado")
+EOF
+  if [ -f "$here/t3-code/client-settings.json" ]; then
+    echo "==> T3 Code: ~/.t3/userdata/client-settings.json"
+    /usr/bin/python3 -I - "$here/t3-code/client-settings.json" "$HOME/.t3/userdata/client-settings.json" <<'EOF'
+import json, os, shutil, sys, time
+
+src_path, dst_path = sys.argv[1], sys.argv[2]
+with open(src_path, encoding="utf-8") as f:
+    template = json.load(f)
+
+if os.path.exists(dst_path):
+    try:
+        with open(dst_path, encoding="utf-8-sig") as f:
+            current = json.load(f)
+    except ValueError as e:
+        print(f"    {dst_path} não é JSON válido ({e}); não mexi nele.")
+        sys.exit(0)
+else:
+    current = {}
+
+merged = {**current, **template}
+if merged != current:
+    if os.path.exists(dst_path):
+        shutil.copy2(dst_path, f"{dst_path}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+    os.makedirs(os.path.dirname(dst_path), exist_ok=True)
+    with open(dst_path, "w", encoding="utf-8") as f:
+        json.dump(merged, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    print(f"    {dst_path}: atualizado (reinicie o T3 Code se estiver aberto)")
+else:
+    print(f"    {dst_path}: já atualizado")
+EOF
+  fi
+
+  echo "==> T3 Code: LaunchAgent watchdog (com.user.t3-watchdog)"
+  mkdir -p "$HOME/Library/LaunchAgents" "$HOME/.t3/userdata/logs"
+  watchdog_plist="$HOME/Library/LaunchAgents/com.user.t3-watchdog.plist"
+  cat >"$watchdog_plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.user.t3-watchdog</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>${HOME}/.agents/hooks/t3-watchdog.py</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>${HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>T3CODE_HOME</key>
+    <string>${HOME}/.t3</string>
+  </dict>
+  <key>StartInterval</key>
+  <integer>120</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>${HOME}/.t3/userdata/logs/t3-watchdog.log</string>
+  <key>StandardErrorPath</key>
+  <string>${HOME}/.t3/userdata/logs/t3-watchdog.log</string>
+</dict>
+</plist>
+EOF
+  if [ ! -f "$HOME/.t3/userdata/t3-watchdog-state.json" ]; then
+    /usr/bin/python3 "$HOME/.agents/hooks/t3-watchdog.py" --seed >/dev/null 2>&1 || true
+  fi
+  launchctl bootout "gui/$(id -u)/com.user.t3-watchdog" >/dev/null 2>&1 || true
+  launchctl bootstrap "gui/$(id -u)" "$watchdog_plist" >/dev/null 2>&1 || true
+  echo "    com.user.t3-watchdog: instalado (intervalo 120s)"
+else
+  echo "==> T3 Code não encontrado (~/.t3/userdata): pulei."
+fi
 
 echo "Pronto. Abra sessões novas dos agentes para carregar as mudanças."

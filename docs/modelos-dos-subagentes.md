@@ -44,7 +44,7 @@ A sessão principal continua no modelo que você escolheu. Leituras pequenas (1 
 | Antigravity | `~/.gemini/config/agents/explorer.md`, tier `flash_lite` (Gemini 3.5 Flash Lite) | `~/.gemini/config/agents/investigator.md`, tier `pro` (Gemini 4 Hydrogen) | Modelo da sessão |
 | omp | `scout` nativo, via `modelRoles.smol = gpt-6-luna` | `~/.omp/agent/agents/investigator.md`, papel `@task` | `modelRoles.task = gpt-6.2-sol` |
 
-Os arquivos ficam em `agents/claude/agents/`, `agents/antigravity/agents/` e `agents/omp/agents/`. A regra de classificação fica em `agents/shared/subagent-models.md`; o script a coloca num bloco marcado (`<!-- macos-setup:subagent-models -->`) no `~/.agents/AGENTS.md`, que os quatro agentes leem (o `~/.claude/CLAUDE.md`, o `~/.codex/AGENTS.md`, o `~/.gemini/config/AGENTS.md` e o `~/.omp/agent/AGENTS.md` são links para ele).
+Os arquivos ficam em `agents/claude/agents/`, `agents/antigravity/agents/` e `agents/omp/agents/`. A regra de classificação fica em `agents/shared/subagent-models.md`; o script a coloca num bloco marcado (`<!-- macos-setup:subagent-models -->`) no `~/.agents/AGENTS.md`, que os quatro agentes leem (o `~/.codex/AGENTS.md`, o `~/.gemini/config/AGENTS.md` e o `~/.omp/agent/AGENTS.md` são links para ele; o `~/.claude/CLAUDE.md` o importa, veja [`claude-md.md`](claude-md.md)).
 
 ## Configuração
 

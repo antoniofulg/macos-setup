@@ -35,12 +35,22 @@ O CLI fica em `/Applications/Orca.app/Contents/Resources/bin/orca`, com link em 
 
 ### Regras condicionais para os agentes
 
-O [`agents/apply.sh`](../agents/apply.sh) grava o bloco `<!-- macos-setup:orca-harness-rules -->` (de [`agents/shared/orca-harness-rules.md`](../agents/shared/orca-harness-rules.md)) no `~/.agents/AGENTS.md` compartilhado pelos quatro agentes. Ele fica no escopo global — em vez de isolado dentro das pastas do Orca — porque o Orca não fornece um `AGENTS.md` separado para `omp` nem para Antigravity.
+As regras ficam em duas partes, para não pesar no contexto de quem roda fora do Orca:
 
-A regra é **condicional**:
-- **Fora de workspaces e terminais do Orca:** ignorar toda a seção.
-- **Dentro de um workspace do Orca** (`orca` no `PATH` e `orca worktree current` com sucesso): usar `orca worktree create/set/rm` (evita criar worktrees avulsos mesmo em terminais externos).
-- **Dentro de um terminal do Orca** (`ORCA_TERMINAL_HANDLE` ou `ORCA_AGENT_PANE` definidos): renomear a aba passando `--terminal "$ORCA_TERMINAL_HANDLE"` para não renomear outra aba focada por engano.
+- **Gatilho no `~/.agents/AGENTS.md`.** O [`agents/apply.sh`](../agents/apply.sh) grava o bloco `<!-- macos-setup:orca-harness-rules -->` (de [`agents/shared/orca-harness-rules.md`](../agents/shared/orca-harness-rules.md)). São poucas linhas, que só dizem quando ler o arquivo do Orca. Ficam no escopo global porque o Orca não fornece um `AGENTS.md` separado para `omp` nem para Antigravity.
+- **Regras completas no `~/.agents/orca.md`.** O `apply.sh` copia [`agents/shared/orca.md`](../agents/shared/orca.md) para lá.
+
+O agente lê o `~/.agents/orca.md` em dois casos:
+- **Dentro de um terminal do Orca** (`ORCA_TERMINAL_HANDLE` ou `ORCA_AGENT_PANE` definidos), assim que a tarefa fica clara.
+- **Antes de criar ou remover um worktree**, se `orca worktree current` funcionar. Isso evita worktrees avulsos mesmo em terminais externos.
+
+O que o arquivo pede:
+- Depois de planejar, renomear a aba (`orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE"`, ou `orca chat rename` numa aba de chat) e dar nome ao worktree (`orca worktree set --display-name`).
+- Nunca renomear o checkout principal (`isMainWorktree: true`).
+- Sobrescrever os títulos automáticos do Orca, mas manter os que o usuário definiu à mão.
+- Usar `orca worktree create/rm` em vez de `git worktree`.
+
+Por que um arquivo nosso: o skill `orca-cli` do Orca documenta esses comandos, mas não diz para usá-los ao começar uma tarefa. Ele só carrega quando a conversa fala de worktree, terminal ou navegador do Orca. O `~/.agents/skills/orca-cli/SKILL.md` instalado é um esboço que o Orca substitui ao atualizar, então não serve para guardar regras nossas.
 
 Limitação conhecida: o painel de emojis (Ctrl+Cmd+Espaço) não abre no terminal do Orca. Ver [Karabiner](karabiner.md).
 
@@ -56,5 +66,6 @@ Fazer login. Dar Acessibilidade e Gravação de Tela só se for usar o computer 
 
 ## Histórico
 
+- 2026-12-12: regras divididas em gatilho curto no `AGENTS.md` e regras completas em `~/.agents/orca.md`. Agente nomeia aba e worktree depois de planejar e nunca renomeia o checkout principal.
 - 2026-12-08: regras condicionais (`agents/shared/orca-harness-rules.md`) versionadas e aplicadas via `agents/apply.sh`, separando regra de workspace (`orca worktree current`) da de aba de terminal (`ORCA_TERMINAL_HANDLE`).
 - 2026-12-05: documentado.

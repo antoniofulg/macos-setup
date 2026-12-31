@@ -28,7 +28,7 @@ Depois, abra um agente nesta pasta e peça: **"siga o AGENTS.md e me ajude a ter
 | [`agents/`](agents/) | Configurações compartilhadas dos agentes (hooks, extensões, skills) + `apply.sh` |
 | [`karabiner/`](karabiner/) | Regra do Fn: tocar abre emojis, segurar ativa o Wispr Flow |
 | [`macos/defaults.sh`](macos/defaults.sh) | Ajustes do sistema |
-| [`bin/`](bin/) | Scripts próprios (`memlog`) |
+| [`bin/`](bin/) | Scripts próprios (`memlog`, `t3-quota`) |
 | [`docs/`](docs/) | Um handoff por ferramenta |
 
 ## Ferramentas
@@ -41,6 +41,9 @@ Depois, abra um agente nesta pasta e peça: **"siga o AGENTS.md e me ajude a ter
 | [mise](docs/mise.md) | Versões de Node, Bun, Python e Rust | Brewfile |
 | [Git + gh](docs/git-github.md) | Versionamento e GitHub CLI | Brewfile |
 | [Orca](docs/orca.md) | Terminal e orquestração de agentes em worktrees | Brewfile |
+| [T3 Code](docs/t3-code.md) | Orquestração multi-provider em threads, worktrees e diagnóstico | DMG |
+| [QuotaBar](docs/quotabar.md) | Limites, resets e uso semanal das assinaturas de IA na barra de menu | Swift build (`github.com/antoniofulg/quotabar`) |
+| [Tailscale](docs/tailscale.md) | Rede WireGuard privada e pareamento multi-Mac no Orca | Brewfile (`sudo`) |
 
 ### Agentes de IA
 | Ferramenta | Para quê | Como instala |
@@ -63,7 +66,10 @@ Ajustes que valem para os agentes acima. Ficam em [`agents/`](agents/) e são in
 | [Antigravity: auto-swarm](docs/antigravity-auto-swarm.md) | O `agy` usa o Swarm nativo sozinho quando a tarefa pede vários papéis ou um modelo específico | Antigravity |
 | [RTK](docs/rtk.md) | Condensa saídas de comandos (`git`, `ls`, `grep`, testes) via hook/extensão para economizar tokens (`Brewfile` + `apply.sh`) | Claude Code, Codex, Antigravity, omp |
 | [Caveman](docs/caveman.md) | Skill via `skills.sh` + regra ativa no `AGENTS.md` para respostas curtas e diretas, mantendo código e dados literais | Claude Code, Codex, Antigravity, omp |
+| [CLAUDE.md global](docs/claude-md.md) | Arquivo próprio que importa o `~/.agents/AGENTS.md` e acrescenta regras só do Claude Code (ex.: `rm` com caminho absoluto, sem `cd` junto) | Claude Code |
 | [Regras do Orca](docs/orca.md#regras-condicionais-para-os-agentes) | Bloco condicional no `AGENTS.md` para usar `orca worktree` em workspaces do Orca e renomear a aba correta dentro do terminal do Orca | Claude Code, Codex, Antigravity, omp |
+| [Roteamento multi-máquina](docs/tailscale.md#roteamento-de-projetos-entre-máquinas) | Gatilho curto no `AGENTS.md` apontando para `~/.agents/machines.md` local (fora do repo público) com o mapa de hosts e projetos | Claude Code, Codex, Antigravity, omp |
+| [T3 Code + Claude 2 + Quota Guard](docs/t3-code.md#configuração) | Preferências globais do T3 Code, modo daemon, segunda conta Claude (`~/.claude-2`), CLI `t3-quota`, trava `PreToolUse` (0% bloqueia, 1–4% curto, >=5% livre) e watchdog `com.user.t3-watchdog` | T3 Code, Claude Code, Codex, Antigravity |
 
 ### Produtividade
 | Ferramenta | Para quê | Como instala |

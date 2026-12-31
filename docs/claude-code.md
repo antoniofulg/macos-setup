@@ -35,6 +35,8 @@ As configurações ficam em `~/.claude/`. Não versionar aqui, porque têm dados
 
 Configurações compartilhadas, versionadas em `agents/` e instaladas com `./agents/apply.sh`: [Checklist de fechamento](checklist-de-fechamento.md).
 
+Para usar uma segunda assinatura em paralelo no [T3 Code](t3-code.md), o `./agents/apply.sh` também cria `~/.claude-2` com symlinks para as configurações de `~/.claude`, mantendo login, sessões e histórico isolados.
+
 ## Verificação
 
 ```sh
@@ -47,4 +49,5 @@ Fazer login (`claude` e seguir as instruções).
 
 ## Histórico
 
+- 2026-12-28: documentado o perfil secundário `~/.claude-2` (symlinks de config + login/sessões isolados) para uso paralelo no [T3 Code](t3-code.md).
 - 2026-12-05: documentado.
